@@ -1,0 +1,373 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Polagram — a Puxel puzzle game</title>
+<meta name="description" content="Polagram is a number-logic puzzle like Nonograms or Picross, played on rings and wedges instead of a square grid. Free on Google Play.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Sniglet:wght@400;800&family=Fredoka:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #12142b;
+    --bg-soft: #181c3a;
+    --ink: #f4efe3;
+    --ink-soft: rgba(244,239,227,0.68);
+    --ink-faint: rgba(244,239,227,0.42);
+    --cell-empty: #1d2044;
+    --cell-fill: #f0e4c8;
+    --accent: #e8a23c;
+    --accent-soft: rgba(232,162,60,0.16);
+    --rule: rgba(244,239,227,0.12);
+  }
+
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  :root { --clue-ink: #2b3a4a; }
+
+  body {
+    margin: 0;
+    background: var(--bg);
+    background-image:
+      radial-gradient(ellipse 900px 600px at 82% -10%, rgba(232,162,60,0.10), transparent 60%),
+      radial-gradient(ellipse 700px 500px at -10% 110%, rgba(240,228,200,0.06), transparent 60%);
+    color: var(--ink);
+    font-family: 'Fredoka', sans-serif;
+    -webkit-font-smoothing: antialiased;
+    line-height: 1.5;
+  }
+
+  a { color: inherit; }
+  .display { font-family: 'Sniglet', cursive; font-weight: 800; }
+  .head { font-family: 'Fredoka', sans-serif; font-weight: 600; letter-spacing: -0.01em; }
+  .mono { font-family: 'JetBrains Mono', monospace; letter-spacing: 0.06em; }
+  .wrap { max-width: 1080px; margin: 0 auto; padding: 0 28px; }
+  a:focus-visible, button:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+
+  /* ---------- NAV ---------- */
+  nav {
+    position: sticky; top: 0; z-index: 10;
+    background: rgba(18,20,43,0.82);
+    backdrop-filter: blur(10px);
+    border-bottom: 1px solid var(--rule);
+  }
+  .nav-inner { display: flex; align-items: center; justify-content: space-between; padding: 18px 0; }
+  .brand { display: flex; align-items: baseline; gap: 9px; }
+  .brand-puxel { font-size: 13px; color: var(--ink-faint); letter-spacing: 0.14em; text-transform: uppercase; font-family: 'Fredoka', sans-serif; }
+  .brand-poly { font-size: 21px; }
+  .nav-cta {
+    font-size: 14px; font-weight: 600; color: var(--bg); background: var(--accent);
+    padding: 10px 20px; border-radius: 999px; text-decoration: none;
+    transition: transform 0.15s ease; box-shadow: 0 2px 0 rgba(0,0,0,0.15);
+  }
+  .nav-cta:hover { transform: translateY(-1px); }
+
+  /* ---------- HERO ---------- */
+  .hero { padding: 84px 0 68px; }
+  .hero-inner { display: grid; grid-template-columns: 1.05fr 0.95fr; gap: 56px; align-items: center; }
+  .eyebrow {
+    display: inline-flex; align-items: center; gap: 10px; font-size: 12px; color: var(--accent);
+    background: var(--accent-soft); padding: 7px 13px; border-radius: 999px; margin-bottom: 22px;
+  }
+  .eyebrow .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--accent); }
+
+  h1 { font-size: 50px; line-height: 1.08; margin: 0 0 20px; letter-spacing: -0.01em; }
+  h1 em { font-style: normal; color: var(--accent); }
+  .lede { font-size: 17.5px; color: var(--ink-soft); max-width: 48ch; margin: 0 0 32px; }
+
+  .hero-actions { display: flex; align-items: center; gap: 18px; flex-wrap: wrap; }
+  .btn-primary {
+    display: inline-flex; align-items: center; gap: 10px; background: var(--accent); color: var(--bg);
+    font-weight: 600; font-size: 16px; padding: 15px 26px; border-radius: 14px; text-decoration: none;
+    box-shadow: 0 3px 0 rgba(0,0,0,0.2); transition: transform 0.15s ease;
+  }
+  .btn-primary:hover { transform: translateY(-2px); }
+  .btn-primary svg { width: 20px; height: 20px; }
+  .btn-ghost { font-size: 15px; color: var(--ink-soft); text-decoration: none; border-bottom: 1px solid var(--rule); padding-bottom: 2px; }
+  .btn-ghost:hover { color: var(--ink); border-color: var(--ink-soft); }
+
+  .hero-art { position: relative; display: flex; justify-content: center; }
+  .hero-art svg { width: 100%; max-width: 400px; height: auto; filter: drop-shadow(0 18px 40px rgba(0,0,0,0.35)); }
+  .cell { stroke: none; }
+  .grid-line { stroke: rgba(244,239,227,0.16); stroke-width: 1; fill: none; }
+  .grid-rim { stroke: rgba(244,239,227,0.5); stroke-width: 2.5; fill: none; }
+  .hub { fill: #20244a; stroke: rgba(244,239,227,0.28); stroke-width: 1.5; }
+  .clue-label { font-family: 'Fredoka', sans-serif; font-weight: 600; font-size: 17px; fill: var(--ink); }
+  .ring-clue { font-family: 'Fredoka', sans-serif; font-weight: 600; font-size: 13px; fill: #f4efe3; paint-order: stroke; stroke: #141633; stroke-width: 2.5px; stroke-linejoin: round; }
+  .art-caption { position: absolute; bottom: -8px; left: 50%; transform: translateX(-50%); font-size: 11px; color: var(--ink-faint); white-space: nowrap; }
+
+  /* ---------- RULES / MECHANIC ---------- */
+  .rules { padding: 72px 0 76px; border-top: 1px solid var(--rule); }
+  .rules-head { max-width: 56ch; margin-bottom: 44px; }
+  .rules-head h2 { font-size: 32px; margin: 0 0 12px; }
+  .rules-head p { color: var(--ink-soft); margin: 0; font-size: 16px; }
+
+  .rule-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; }
+  .rule-card { background: var(--bg-soft); border: 1px solid var(--rule); border-radius: 18px; padding: 26px 24px; }
+  .rule-glyph { width: 42px; height: 42px; margin-bottom: 18px; }
+  .rule-card h3 { font-size: 17px; margin: 0 0 8px; font-family: 'Fredoka', sans-serif; font-weight: 600; }
+  .rule-card p { font-size: 14.5px; color: var(--ink-soft); margin: 0; line-height: 1.55; }
+
+  /* ---------- MODES ---------- */
+  .modes { padding: 8px 0 76px; }
+  .modes-head { max-width: 56ch; margin-bottom: 40px; }
+  .modes-head h2 { font-size: 32px; margin: 0 0 12px; }
+  .modes-head p { color: var(--ink-soft); margin: 0; font-size: 16px; }
+  .mode-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 16px; }
+  .mode-card { background: var(--bg-soft); border: 1px solid var(--rule); border-radius: 16px; padding: 20px 18px; }
+  .mode-card .mode-eyebrow { font-family: 'JetBrains Mono', monospace; font-size: 10.5px; color: var(--accent); letter-spacing: 0.08em; text-transform: uppercase; display: block; margin-bottom: 10px; }
+  .mode-card h3 { font-size: 16px; margin: 0 0 7px; font-weight: 600; }
+  .mode-card p { font-size: 13.5px; color: var(--ink-soft); margin: 0; line-height: 1.5; }
+
+  /* ---------- CTA BAND ---------- */
+  .cta-band { border-top: 1px solid var(--rule); padding: 64px 0; }
+  .cta-inner {
+    display: flex; align-items: center; justify-content: space-between; gap: 32px;
+    background: var(--bg-soft); border: 1px solid var(--rule); border-radius: 22px; padding: 40px 44px;
+  }
+  .cta-inner h2 { font-size: 25px; margin: 0 0 6px; }
+  .cta-inner p { margin: 0; color: var(--ink-soft); font-size: 15px; }
+
+  /* ---------- FOOTER ---------- */
+  footer { border-top: 1px solid var(--rule); padding: 32px 0 44px; }
+  .footer-inner { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 14px; }
+  .footer-links { display: flex; gap: 24px; }
+  .footer-links a { font-size: 13.5px; color: var(--ink-faint); text-decoration: none; }
+  .footer-links a:hover { color: var(--ink-soft); }
+  .footer-meta { font-size: 13px; color: var(--ink-faint); }
+
+  @media (max-width: 900px) {
+    .mode-grid { grid-template-columns: repeat(2, 1fr); }
+  }
+  @media (max-width: 760px) {
+    h1 { font-size: 36px; }
+    .hero-inner { grid-template-columns: 1fr; }
+    .hero-art { order: -1; margin-bottom: 8px; }
+    .hero-art svg { max-width: 300px; }
+    .rule-grid { grid-template-columns: 1fr; }
+    .mode-grid { grid-template-columns: 1fr; }
+    .cta-inner { flex-direction: column; align-items: flex-start; text-align: left; }
+    .footer-inner { flex-direction: column; align-items: flex-start; }
+  }
+</style>
+</head>
+<body>
+
+<nav>
+  <div class="wrap nav-inner">
+    <div class="brand">
+      <span class="brand-puxel">Puxel</span>
+      <span class="brand-poly display">Polagram</span>
+    </div>
+    <a class="nav-cta" href="https://play.google.com/store/apps/details?id=com.puxel.polagram">Get it free</a>
+  </div>
+</nav>
+
+<section class="hero">
+  <div class="wrap hero-inner">
+    <div>
+      <span class="eyebrow"><span class="dot"></span> Number-logic puzzle · free on Android</span>
+      <h1 class="head">A nonogram, <em>bent</em><br>into a circle.</h1>
+      <p class="lede">Polagram plays like Nonograms or Picross — same number-clue deduction — but on rings and wedges instead of rows and columns. Work out which cells are filled and which are empty, one clue at a time.</p>
+      <div class="hero-actions">
+        <a class="btn-primary" href="https://play.google.com/store/apps/details?id=com.puxel.polagram">
+          <svg viewBox="0 0 24 24" fill="currentColor"><path d="M3 20.5V3.5C3 2.91 3.34 2.39 3.84 2.15L13.69 12L3.84 21.85C3.34 21.6 3 21.09 3 20.5M16.81 15.12L6.05 21.34L14.54 12.85L16.81 15.12M20.16 10.81C20.5 11.08 20.75 11.5 20.75 12C20.75 12.5 20.53 12.9 20.18 13.18L17.89 14.5L15.39 12L17.89 9.5L20.16 10.81M6.05 2.66L16.81 8.88L14.54 11.15L6.05 2.66Z"/></svg>
+          Get it on Google Play
+        </a>
+        <a class="btn-ghost" href="#rules">See how it works</a>
+      </div>
+    </div>
+    <div class="hero-art">
+      <svg viewBox="-16 -16 472 472" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="A Polagram puzzle board: six concentric rings split into eight wedges by four diameters, with a spiral pattern of filled cells and number clues around the rings and edges.">
+        <path class="cell" fill="var(--cell-fill)" d="M220.00 188.00L220.00 164.00A56.00 56.00 0 0 1 259.60 180.40L242.63 197.37A32.00 32.00 0 0 0 220.00 188.00Z"/>
+        <path class="cell" fill="var(--cell-fill)" d="M242.63 197.37L259.60 180.40A56.00 56.00 0 0 1 276.00 220.00L252.00 220.00A32.00 32.00 0 0 0 242.63 197.37Z"/>
+        <path class="cell" fill="var(--cell-empty)" d="M252.00 220.00L276.00 220.00A56.00 56.00 0 0 1 259.60 259.60L242.63 242.63A32.00 32.00 0 0 0 252.00 220.00Z"/>
+        <path class="cell" fill="var(--cell-empty)" d="M242.63 242.63L259.60 259.60A56.00 56.00 0 0 1 220.00 276.00L220.00 252.00A32.00 32.00 0 0 0 242.63 242.63Z"/>
+        <path class="cell" fill="var(--cell-fill)" d="M220.00 252.00L220.00 276.00A56.00 56.00 0 0 1 180.40 259.60L197.37 242.63A32.00 32.00 0 0 0 220.00 252.00Z"/>
+        <path class="cell" fill="var(--cell-fill)" d="M197.37 242.63L180.40 259.60A56.00 56.00 0 0 1 164.00 220.00L188.00 220.00A32.00 32.00 0 0 0 197.37 242.63Z"/>
+        <path class="cell" fill="var(--cell-empty)" d="M188.00 220.00L164.00 220.00A56.00 56.00 0 0 1 180.40 180.40L197.37 197.37A32.00 32.00 0 0 0 188.00 220.00Z"/>
+        <path class="cell" fill="var(--cell-empty)" d="M197.37 197.37L180.40 180.40A56.00 56.00 0 0 1 220.00 164.00L220.00 188.00A32.00 32.00 0 0 0 197.37 197.37Z"/>
+        <path class="cell" fill="var(--cell-empty)" d="M220.00 164.00L220.00 140.00A80.00 80.00 0 0 1 276.57 163.43L259.60 180.40A56.00 56.00 0 0 0 220.00 164.00Z"/>
+        <path class="cell" fill="var(--cell-fill)" d="M259.60 180.40L276.57 163.43A80.00 80.00 0 0 1 300.00 220.00L276.00 220.00A56.00 56.00 0 0 0 259.60 180.40Z"/>
+        <path class="cell" fill="var(--cell-empty)" d="M276.00 220.00L300.00 220.00A80.00 80.00 0 0 1 276.57 276.57L259.60 259.60A56.00 56.00 0 0 0 276.00 220.00Z"/>
+        <path class="cell" fill="var(--cell-empty)" d="M259.60 259.60L276.57 276.57A80.00 80.00 0 0 1 220.00 300.00L220.00 276.00A56.00 56.00 0 0 0 259.60 259.60Z"/>
+        <path class="cell" fill="var(--cell-empty)" d="M220.00 276.00L220.00 300.00A80.00 80.00 0 0 1 163.43 276.57L180.40 259.60A56.00 56.00 0 0 0 220.00 276.00Z"/>
+        <path class="cell" fill="var(--cell-fill)" d="M180.40 259.60L163.43 276.57A80.00 80.00 0 0 1 140.00 220.00L164.00 220.00A56.00 56.00 0 0 0 180.40 259.60Z"/>
+        <path class="cell" fill="var(--cell-empty)" d="M164.00 220.00L140.00 220.00A80.00 80.00 0 0 1 163.43 163.43L180.40 180.40A56.00 56.00 0 0 0 164.00 220.00Z"/>
+        <path class="cell" fill="var(--cell-empty)" d="M180.40 180.40L163.43 163.43A80.00 80.00 0 0 1 220.00 140.00L220.00 164.00A56.00 56.00 0 0 0 180.40 180.40Z"/>
+        <path class="cell" fill="var(--cell-empty)" d="M220.00 140.00L220.00 116.00A104.00 104.00 0 0 1 293.54 146.46L276.57 163.43A80.00 80.00 0 0 0 220.00 140.00Z"/>
+        <path class="cell" fill="var(--cell-empty)" d="M276.57 163.43L293.54 146.46A104.00 104.00 0 0 1 324.00 220.00L300.00 220.00A80.00 80.00 0 0 0 276.57 163.43Z"/>
+        <path class="cell" fill="var(--cell-fill)" d="M300.00 220.00L324.00 220.00A104.00 104.00 0 0 1 293.54 293.54L276.57 276.57A80.00 80.00 0 0 0 300.00 220.00Z"/>
+        <path class="cell" fill="var(--cell-fill)" d="M276.57 276.57L293.54 293.54A104.00 104.00 0 0 1 220.00 324.00L220.00 300.00A80.00 80.00 0 0 0 276.57 276.57Z"/>
+        <path class="cell" fill="var(--cell-empty)" d="M220.00 300.00L220.00 324.00A104.00 104.00 0 0 1 146.46 293.54L163.43 276.57A80.00 80.00 0 0 0 220.00 300.00Z"/>
+        <path class="cell" fill="var(--cell-empty)" d="M163.43 276.57L146.46 293.54A104.00 104.00 0 0 1 116.00 220.00L140.00 220.00A80.00 80.00 0 0 0 163.43 276.57Z"/>
+        <path class="cell" fill="var(--cell-fill)" d="M140.00 220.00L116.00 220.00A104.00 104.00 0 0 1 146.46 146.46L163.43 163.43A80.00 80.00 0 0 0 140.00 220.00Z"/>
+        <path class="cell" fill="var(--cell-fill)" d="M163.43 163.43L146.46 146.46A104.00 104.00 0 0 1 220.00 116.00L220.00 140.00A80.00 80.00 0 0 0 163.43 163.43Z"/>
+        <path class="cell" fill="var(--cell-empty)" d="M220.00 116.00L220.00 92.00A128.00 128.00 0 0 1 310.51 129.49L293.54 146.46A104.00 104.00 0 0 0 220.00 116.00Z"/>
+        <path class="cell" fill="var(--cell-empty)" d="M293.54 146.46L310.51 129.49A128.00 128.00 0 0 1 348.00 220.00L324.00 220.00A104.00 104.00 0 0 0 293.54 146.46Z"/>
+        <path class="cell" fill="var(--cell-empty)" d="M324.00 220.00L348.00 220.00A128.00 128.00 0 0 1 310.51 310.51L293.54 293.54A104.00 104.00 0 0 0 324.00 220.00Z"/>
+        <path class="cell" fill="var(--cell-fill)" d="M293.54 293.54L310.51 310.51A128.00 128.00 0 0 1 220.00 348.00L220.00 324.00A104.00 104.00 0 0 0 293.54 293.54Z"/>
+        <path class="cell" fill="var(--cell-empty)" d="M220.00 324.00L220.00 348.00A128.00 128.00 0 0 1 129.49 310.51L146.46 293.54A104.00 104.00 0 0 0 220.00 324.00Z"/>
+        <path class="cell" fill="var(--cell-empty)" d="M146.46 293.54L129.49 310.51A128.00 128.00 0 0 1 92.00 220.00L116.00 220.00A104.00 104.00 0 0 0 146.46 293.54Z"/>
+        <path class="cell" fill="var(--cell-empty)" d="M116.00 220.00L92.00 220.00A128.00 128.00 0 0 1 129.49 129.49L146.46 146.46A104.00 104.00 0 0 0 116.00 220.00Z"/>
+        <path class="cell" fill="var(--cell-fill)" d="M146.46 146.46L129.49 129.49A128.00 128.00 0 0 1 220.00 92.00L220.00 116.00A104.00 104.00 0 0 0 146.46 146.46Z"/>
+        <path class="cell" fill="var(--cell-fill)" d="M220.00 92.00L220.00 68.00A152.00 152.00 0 0 1 327.48 112.52L310.51 129.49A128.00 128.00 0 0 0 220.00 92.00Z"/>
+        <path class="cell" fill="var(--cell-fill)" d="M310.51 129.49L327.48 112.52A152.00 152.00 0 0 1 372.00 220.00L348.00 220.00A128.00 128.00 0 0 0 310.51 129.49Z"/>
+        <path class="cell" fill="var(--cell-empty)" d="M348.00 220.00L372.00 220.00A152.00 152.00 0 0 1 327.48 327.48L310.51 310.51A128.00 128.00 0 0 0 348.00 220.00Z"/>
+        <path class="cell" fill="var(--cell-empty)" d="M310.51 310.51L327.48 327.48A152.00 152.00 0 0 1 220.00 372.00L220.00 348.00A128.00 128.00 0 0 0 310.51 310.51Z"/>
+        <path class="cell" fill="var(--cell-fill)" d="M220.00 348.00L220.00 372.00A152.00 152.00 0 0 1 112.52 327.48L129.49 310.51A128.00 128.00 0 0 0 220.00 348.00Z"/>
+        <path class="cell" fill="var(--cell-fill)" d="M129.49 310.51L112.52 327.48A152.00 152.00 0 0 1 68.00 220.00L92.00 220.00A128.00 128.00 0 0 0 129.49 310.51Z"/>
+        <path class="cell" fill="var(--cell-empty)" d="M92.00 220.00L68.00 220.00A152.00 152.00 0 0 1 112.52 112.52L129.49 129.49A128.00 128.00 0 0 0 92.00 220.00Z"/>
+        <path class="cell" fill="var(--cell-empty)" d="M129.49 129.49L112.52 112.52A152.00 152.00 0 0 1 220.00 68.00L220.00 92.00A128.00 128.00 0 0 0 129.49 129.49Z"/>
+        <path class="cell" fill="var(--cell-empty)" d="M220.00 68.00L220.00 44.00A176.00 176.00 0 0 1 344.45 95.55L327.48 112.52A152.00 152.00 0 0 0 220.00 68.00Z"/>
+        <path class="cell" fill="var(--cell-fill)" d="M327.48 112.52L344.45 95.55A176.00 176.00 0 0 1 396.00 220.00L372.00 220.00A152.00 152.00 0 0 0 327.48 112.52Z"/>
+        <path class="cell" fill="var(--cell-empty)" d="M372.00 220.00L396.00 220.00A176.00 176.00 0 0 1 344.45 344.45L327.48 327.48A152.00 152.00 0 0 0 372.00 220.00Z"/>
+        <path class="cell" fill="var(--cell-empty)" d="M327.48 327.48L344.45 344.45A176.00 176.00 0 0 1 220.00 396.00L220.00 372.00A152.00 152.00 0 0 0 327.48 327.48Z"/>
+        <path class="cell" fill="var(--cell-empty)" d="M220.00 372.00L220.00 396.00A176.00 176.00 0 0 1 95.55 344.45L112.52 327.48A152.00 152.00 0 0 0 220.00 372.00Z"/>
+        <path class="cell" fill="var(--cell-fill)" d="M112.52 327.48L95.55 344.45A176.00 176.00 0 0 1 44.00 220.00L68.00 220.00A152.00 152.00 0 0 0 112.52 327.48Z"/>
+        <path class="cell" fill="var(--cell-empty)" d="M68.00 220.00L44.00 220.00A176.00 176.00 0 0 1 95.55 95.55L112.52 112.52A152.00 152.00 0 0 0 68.00 220.00Z"/>
+        <path class="cell" fill="var(--cell-empty)" d="M112.52 112.52L95.55 95.55A176.00 176.00 0 0 1 220.00 44.00L220.00 68.00A152.00 152.00 0 0 0 112.52 112.52Z"/>
+        <circle class="grid-line" cx="220" cy="220" r="32.00"/>
+        <circle class="grid-line" cx="220" cy="220" r="56.00"/>
+        <circle class="grid-line" cx="220" cy="220" r="80.00"/>
+        <circle class="grid-line" cx="220" cy="220" r="104.00"/>
+        <circle class="grid-line" cx="220" cy="220" r="128.00"/>
+        <circle class="grid-line" cx="220" cy="220" r="152.00"/>
+        <circle class="grid-rim" cx="220" cy="220" r="176.00"/>
+        <line class="grid-line" x1="220.00" y1="188.00" x2="220.00" y2="44.00"/>
+        <line class="grid-line" x1="242.63" y1="197.37" x2="344.45" y2="95.55"/>
+        <line class="grid-line" x1="252.00" y1="220.00" x2="396.00" y2="220.00"/>
+        <line class="grid-line" x1="242.63" y1="242.63" x2="344.45" y2="344.45"/>
+        <line class="grid-line" x1="220.00" y1="252.00" x2="220.00" y2="396.00"/>
+        <line class="grid-line" x1="197.37" y1="242.63" x2="95.55" y2="344.45"/>
+        <line class="grid-line" x1="188.00" y1="220.00" x2="44.00" y2="220.00"/>
+        <line class="grid-line" x1="197.37" y1="197.37" x2="95.55" y2="95.55"/>
+        <circle class="hub" cx="220" cy="220" r="32.00"/>
+        <text class="clue-label" x="292.3" y="51.4" text-anchor="middle">1</text>
+        <text class="clue-label" x="298.8" y="35.7" text-anchor="middle">2</text>
+        <text class="clue-label" x="305.3" y="20.0" text-anchor="middle">1</text>
+        <text class="clue-label" x="394.6" y="153.7" text-anchor="middle">2</text>
+        <text class="clue-label" x="410.3" y="147.2" text-anchor="middle">4</text>
+        <text class="clue-label" x="426.0" y="140.7" text-anchor="middle">2</text>
+        <text class="clue-label" x="394.6" y="298.3" text-anchor="middle">1</text>
+        <text class="clue-label" x="410.3" y="304.8" text-anchor="middle">1</text>
+        <text class="clue-label" x="292.3" y="400.6" text-anchor="middle">2</text>
+        <text class="clue-label" x="298.8" y="416.3" text-anchor="middle">2</text>
+        <text class="ring-clue" x="226.2" y="268.1" text-anchor="middle">2</text>
+        <text class="ring-clue" x="213.8" y="268.1" text-anchor="middle">2</text>
+        <text class="ring-clue" x="226.2" y="292.2" text-anchor="middle">1</text>
+        <text class="ring-clue" x="213.8" y="292.2" text-anchor="middle">1</text>
+        <text class="ring-clue" x="226.2" y="316.3" text-anchor="middle">2</text>
+        <text class="ring-clue" x="213.8" y="316.3" text-anchor="middle">2</text>
+        <text class="ring-clue" x="226.2" y="340.3" text-anchor="middle">1</text>
+        <text class="ring-clue" x="213.8" y="340.3" text-anchor="middle">1</text>
+        <text class="ring-clue" x="226.2" y="364.4" text-anchor="middle">2</text>
+        <text class="ring-clue" x="213.8" y="364.4" text-anchor="middle">2</text>
+        <text class="ring-clue" x="226.2" y="388.4" text-anchor="middle">1</text>
+        <text class="ring-clue" x="213.8" y="388.4" text-anchor="middle">1</text>
+      </svg>
+      <span class="art-caption mono">RING &amp; DIAMETER CLUES</span>
+    </div>
+  </div>
+</section>
+
+<section class="rules" id="rules">
+  <div class="wrap">
+    <div class="rules-head">
+      <span class="eyebrow"><span class="dot"></span> How it works</span>
+      <h2 class="head">Same deduction. A rounder board.</h2>
+      <p>Polagram plays like the number-logic puzzles you already know — the clues just wrap around a circle instead of running along a square.</p>
+    </div>
+    <div class="rule-grid">
+      <div class="rule-card">
+        <svg class="rule-glyph" viewBox="0 0 42 42" fill="none">
+          <circle cx="21" cy="21" r="17" stroke="var(--accent)" stroke-width="2"/>
+          <path d="M21 6 A15 15 0 0 1 34.9 27" stroke="var(--cell-fill)" stroke-width="3" stroke-linecap="round"/>
+        </svg>
+        <h3>Ring clues</h3>
+        <p>Each ring's clue gives the lengths of filled runs reading around the loop, counter-clockwise. Because it wraps, the ends connect too.</p>
+      </div>
+      <div class="rule-card">
+        <svg class="rule-glyph" viewBox="0 0 42 42" fill="none">
+          <line x1="21" y1="4" x2="21" y2="38" stroke="var(--accent)" stroke-width="2"/>
+          <circle cx="21" cy="12" r="3" fill="var(--cell-fill)"/>
+          <circle cx="21" cy="30" r="3" fill="var(--cell-fill)"/>
+        </svg>
+        <h3>Diameter clues</h3>
+        <p>Straight lines through the center, read from one outer edge, through the middle, to the opposite edge — a full line across the board.</p>
+      </div>
+      <div class="rule-card">
+        <svg class="rule-glyph" viewBox="0 0 42 42" fill="none">
+          <path d="M8 21l9 9 17-17" stroke="var(--accent)" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+        </svg>
+        <h3>Always solvable by logic</h3>
+        <p>Every Daily and Weekly puzzle has one solution reachable through pure deduction. No guessing — there's always a next move.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="modes">
+  <div class="wrap">
+    <div class="modes-head">
+      <span class="eyebrow"><span class="dot"></span> A mode for every mood</span>
+      <h2 class="head">Five ways to play.</h2>
+      <p>From a two-minute break to a white-knuckle endless run.</p>
+    </div>
+    <div class="mode-grid">
+      <div class="mode-card">
+        <span class="mode-eyebrow">Every day</span>
+        <h3>Daily</h3>
+        <p>One fresh puzzle a day. Build a streak. Difficulty eases in early week, sharpens by the weekend.</p>
+      </div>
+      <div class="mode-card">
+        <span class="mode-eyebrow">Timed · Master</span>
+        <h3>Weekly Challenge</h3>
+        <p>A bigger puzzle, timed, played in Master mode. Race the leaderboard for the fastest solve.</p>
+      </div>
+      <div class="mode-card">
+        <span class="mode-eyebrow">Curated</span>
+        <h3>Journey</h3>
+        <p>A long series of levels that ramp up in difficulty. Earn up to three stars for a flawless solve.</p>
+      </div>
+      <div class="mode-card">
+        <span class="mode-eyebrow">Endless</span>
+        <h3>Descent</h3>
+        <p>Solve the center ring, then keep peeling outward as puzzles sharpen and the clock keeps running.</p>
+      </div>
+      <div class="mode-card">
+        <span class="mode-eyebrow">Pick your size</span>
+        <h3>Freeplay</h3>
+        <p>Choose a board size and difficulty and play. Easy and Medium are free; Hard and Expert are Premium.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="cta-band">
+  <div class="wrap">
+    <div class="cta-inner">
+      <div>
+        <h2 class="head">A new board, every day.</h2>
+        <p>Free to play, no account needed for the leaderboards. Part of the Puxel puzzle collection.</p>
+      </div>
+      <a class="btn-primary" href="https://play.google.com/store/apps/details?id=com.puxel.polagram">
+        <svg viewBox="0 0 24 24" fill="currentColor"><path d="M3 20.5V3.5C3 2.91 3.34 2.39 3.84 2.15L13.69 12L3.84 21.85C3.34 21.6 3 21.09 3 20.5M16.81 15.12L6.05 21.34L14.54 12.85L16.81 15.12M20.16 10.81C20.5 11.08 20.75 11.5 20.75 12C20.75 12.5 20.53 12.9 20.18 13.18L17.89 14.5L15.39 12L17.89 9.5L20.16 10.81M6.05 2.66L16.81 8.88L14.54 11.15L6.05 2.66Z"/></svg>
+        Get it on Google Play
+      </a>
+    </div>
+  </div>
+</section>
+
+<footer>
+  <div class="wrap footer-inner">
+    <span class="footer-meta">© 2026 Puxel. Polagram is part of the Puxel puzzle collection.</span>
+    <div class="footer-links">
+      <a href="https://sites.google.com/view/polagram-privacy/home">Privacy Policy</a>
+      <a href="https://play.google.com/store/apps/details?id=com.puxel.polagram">Google Play</a>
+    </div>
+  </div>
+</footer>
+
+</body>
+</html>
